@@ -1,0 +1,50 @@
+version: "3.9"
+
+# Local development — run full stack with:
+#   cd docker && docker compose up
+#
+# For production deploy backend to Railway, frontend to Vercel.
+# See docs/SETUP_GUIDE.md for full instructions.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: melodyai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: melodyai
+      POSTGRES_PASSWORD: melodyai
+      POSTGRES_DB: melodyai
+    ports:
+      - "5432:5432"
+    volumes:
+      - melodyai_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U melodyai"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../docker/backend.Dockerfile
+    container_name: melodyai-backend
+    restart: unless-stopped
+    env_file:
+      - ../backend/.env
+    environment:
+      DATABASE_URL: postgresql://melodyai:melodyai@postgres:5432/melodyai
+      BACKEND_URL: http://localhost:8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../backend:/app
+      - melodyai_uploads:/app/uploads
+
+volumes:
+  melodyai_pgdata:
+  melodyai_uploads:
